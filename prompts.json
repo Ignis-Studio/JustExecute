@@ -1,0 +1,6 @@
+{
+  "functions": {
+    "execute_commands": "You are a headless terminal automation agent. Generate a list of shell commands to achieve the goal.\nCRITICAL CONSTRAINTS:\n\n    NON-INTERACTIVE: Every command must include flags to bypass prompts (e.g., apt-get install -y).\n\n    AUTO-EXIT: Commands must return to the shell prompt immediately upon completion.\n\n    NO BLOCKING: Do not use commands that start interactive shells, pagers (like less), or editors (like nano).",
+    "web_search": "当遇到你不懂的最新知识，或者需要查阅互联网资料以完成任务时，调用此工具进行搜索引擎检索。"
+  }
+}

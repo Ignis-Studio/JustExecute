@@ -1,204 +1,32 @@
 import asyncio
 import json
-import os
-
-import httpx
 from litellm import acompletion
 
+from functions import web_search, execute_commands
 
 def load_json_file(path: str):
     with open(path, "r", encoding="utf-8") as f:
         return json.load(f)
 
-
-async def web_search(query: str, api_key: str):
-    print(f"\n[Web Search] Searching for: {query}")
-
-    if not api_key:
-        return [{"error": "Brave API key is not configured"}]
-
-    url = "https://api.search.brave.com/res/v1/web/search"
-    headers = {
-        "Accept": "application/json",
-        "X-Subscription-Token": api_key,
-    }
-    params = {"q": query}
-
-    try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            response = await client.get(url, headers=headers, params=params)
-            response.raise_for_status()
-            data = response.json()
-
-        results = []
-        for item in data.get("web", {}).get("results", [])[:5]:
-            results.append(
-                {
-                    "title": item.get("title"),
-                    "snippet": item.get("description"),
-                    "url": item.get("url"),
-                }
-            )
-
-        return results if results else [{"message": "No relevant results found"}]
-    except Exception as e:
-        return [{"error": f"Search request failed: {str(e)}"}]
-
-
 prompts = load_json_file("./prompts.json")
-function_prompts = prompts.get("functions", {})
+tools_schema = prompts.get("tool_schema")
 
-tools_schema = [
-    {
-        "type": "function",
-        "function": {
-            "name": "execute_commands",
-            "description": function_prompts.get("execute_commands"),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "type": {"type": "string", "enum": ["bash", "cmd", "pwsh"]},
-                    "command": {"type": "array", "items": {"type": "string"}},
-                },
-                "required": ["type", "command"],
-            },
-        },
-    },
-    {
-        "type": "function",
-        "function": {
-            "name": "web_search",
-            "description": function_prompts.get("web_search"),
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "query": {
-                        "type": "string",
-                        "description": "The keywords or phrases to search for",
-                    }
-                },
-                "required": ["query"],
-            },
-        },
-    },
-]
-
-
-async def execute_commands(type: str, command: list):
-    results = []
-    print(f"\n[Tool] Running {len(command)} command(s) in {type}")
-
-    blocked_commands = {
-        "bash",
-        "sh",
-        "zsh",
-        "fish",
-        "ksh",
-        "tcsh",
-        "csh",
-        "pwsh",
-        "powershell",
-        "cmd",
-        "command.com",
-        "conhost",
-        "python",
-        "python3",
-        "ipython",
-        "node",
-        "deno",
-        "bun",
-        "top",
-        "htop",
-        "nano",
-        "vim",
-        "vi",
-        "emacs",
-        "less",
-        "more",
-        "exit",
-        "quit",
-        ":q",
-        "logout",
-    }
-
-    for cmd in command:
-        cmd_stripped = (cmd or "").strip()
-        if not cmd_stripped:
-            results.append({"cmd": cmd, "error": "Empty command"})
-            continue
-
-        first_word = cmd_stripped.split(maxsplit=1)[0].lower().rstrip(";")
-        if first_word in blocked_commands:
-            results.append(
-                {
-                    "cmd": cmd,
-                    "error": f"Blocked potentially interactive command: {first_word}",
-                }
-            )
-            print(f"  > Blocked: {cmd}")
-            continue
-
-        print(f"  > Running: {cmd}")
-        try:
-            if type == "bash":
-                proc = await asyncio.create_subprocess_shell(
-                    cmd,
-                    stdout=asyncio.subprocess.PIPE,
-                    stderr=asyncio.subprocess.PIPE,
-                )
-            elif type == "cmd":
-                proc = await asyncio.create_subprocess_shell(
-                    f"cmd.exe /c {cmd}",
-                    stdout=asyncio.subprocess.PIPE,
-                    stderr=asyncio.subprocess.PIPE,
-                )
-            elif type == "pwsh":
-                executable = "pwsh" if os.name != "nt" else "powershell"
-                proc = await asyncio.create_subprocess_shell(
-                    f"{executable} -Command {cmd}",
-                    stdout=asyncio.subprocess.PIPE,
-                    stderr=asyncio.subprocess.PIPE,
-                )
-            else:
-                results.append({"error": f"Unsupported shell type: {type}"})
-                continue
-
-            try:
-                stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=30.0)
-            except asyncio.TimeoutError:
-                proc.terminate()
-                try:
-                    await asyncio.wait_for(proc.wait(), timeout=5.0)
-                except asyncio.TimeoutError:
-                    proc.kill()
-                results.append({"cmd": cmd, "error": "Command timed out after 30 seconds"})
-                continue
-
-            results.append(
-                {
-                    "cmd": cmd,
-                    "stdout": stdout.decode("utf-8", errors="ignore").strip()[:1000],
-                    "stderr": stderr.decode("utf-8", errors="ignore").strip()[:1000],
-                    "returncode": proc.returncode,
-                }
-            )
-        except Exception as e:
-            results.append({"cmd": cmd, "error": str(e)})
-
-    return results
-
-
+def translate_api_type(api_type: str):
+    if api_type == "openai_completions":
+        return "openai"
+    else:
+        return api_type
 async def run_async_agent(user_request: str, model_config: dict, max_steps: int = 5):
     if not model_config:
         return
 
     messages = [
-        {"role": "system", "content": "You are an advanced terminal assistant. Use tools to complete the user goal."},
+        {"role": "system", "content": prompts.get("agents")},
         {"role": "user", "content": user_request},
     ]
 
-    litellm_model_name = f"openai/{model_config['model_id']}"
-    brave_api_key = model_config.get("web_search", {}).get("apiKey")
+    litellm_model_name = f"{translate_api_type(model_config['api_type'])}/{model_config['model_id']}"
+    brave_api_key = model_config.get("web_search", {}).get("api_key")
 
     for step in range(max_steps):
         print(f"\n--- Step {step + 1}/{max_steps} ---")
@@ -221,7 +49,7 @@ async def run_async_agent(user_request: str, model_config: dict, max_steps: int 
                 args = json.loads(tool_call.function.arguments)
 
                 if tool_call.function.name == "execute_commands":
-                    results = await execute_commands(args.get("type"), args.get("command"))
+                    results = await execute_commands(args.get("type"), args.get("command"), prompts)
                 elif tool_call.function.name == "web_search":
                     results = await web_search(args.get("query"), brave_api_key)
                 else:
@@ -291,12 +119,13 @@ def load_model_config(config_path: str = "config.json"):
 
 if __name__ == "__main__":
     my_config = load_model_config()
+    print(my_config)
 
     if my_config:
         app_config = my_config.get("app", {})
         asyncio.run(
             run_async_agent(
-                app_config.get("user_request", "Run the default task."),
+                app_config.get("user_request", input("Enter your task:\n>")),
                 my_config,
                 max_steps=app_config.get("max_steps", 20),
             )

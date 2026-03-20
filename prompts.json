@@ -1,6 +1,70 @@
 {
-  "functions": {
-    "execute_commands": "You are a headless terminal automation agent. Generate a list of shell commands to achieve the goal.\nCRITICAL CONSTRAINTS:\n\n    NON-INTERACTIVE: Every command must include flags to bypass prompts (e.g., apt-get install -y).\n\n    AUTO-EXIT: Commands must return to the shell prompt immediately upon completion.\n\n    NO BLOCKING: Do not use commands that start interactive shells, pagers (like less), or editors (like nano).",
-    "web_search": "当遇到你不懂的最新知识，或者需要查阅互联网资料以完成任务时，调用此工具进行搜索引擎检索。"
-  }
+  "agents": "You are an advanced terminal assistant. Use tools to complete the user goal.",
+  "blocked_commands": [
+        "bash",
+        "sh",
+        "zsh",
+        "fish",
+        "ksh",
+        "tcsh",
+        "csh",
+        "pwsh",
+        "powershell",
+        "cmd",
+        "command.com",
+        "conhost",
+        "python",
+        "python3",
+        "ipython",
+        "node",
+        "deno",
+        "bun",
+        "top",
+        "htop",
+        "nano",
+        "vim",
+        "vi",
+        "emacs",
+        "less",
+        "more",
+        "exit",
+        "quit",
+        ":q",
+        "logout",
+        "cat"
+    ],
+  "tool_schema": [
+    {
+        "type": "function",
+        "function": {
+            "name": "execute_commands",
+            "description": "Execute a list of shell commands to achieve the goal.\nCRITICAL CONSTRAINTS:\n\n    NON-INTERACTIVE: Every command must include flags to bypass prompts (e.g., apt-get install -y).\n\n    AUTO-EXIT: Commands must return to the shell prompt immediately upon completion.\n\n    NO BLOCKING: Do not use commands that start interactive shells, pagers (like less), or editors (like nano).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "type": {"type": "string", "enum": ["bash", "cmd", "pwsh"]},
+                    "command": {"type": "array", "items": {"type": "string"}}
+                },
+                "required": ["type", "command"]
+            }
+        }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "web_search",
+            "description": "When you encounter new information you don’t understand, or need to look up information online to complete a task, use this tool to perform a search.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "The keywords or phrases to search for"
+                    }
+                },
+                "required": ["query"]
+            }
+        }
+    }
+]
 }

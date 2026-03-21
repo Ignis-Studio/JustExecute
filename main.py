@@ -12,7 +12,7 @@ prompts = load_json_file("./prompts.json")
 tools_schema = prompts.get("tool_schema")
 
 def translate_api_type(api_type: str):
-    if api_type == "openai_completions":
+    if api_type == "openai-completions":
         return "openai"
     else:
         return api_type

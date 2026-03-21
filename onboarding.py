@@ -5,18 +5,18 @@ from litellm.utils import return_raw_request
 
 provider = input("Enter the provider of your model(e.g: openai):\n>").strip().lower()
 model = input("Enter the name of your model(e.g:gpt-oss-120b):\n>").strip().lower()
-raw = input("Enter the nickname of your model if needed(otherwise, leave blank):\n>").strip().lower()
+raw = input("Enter the nickname of your model if needed(otherwise, leave blank):\n>").strip()
 model_name = raw if raw else model
 raw = input("Enter the max thinking steps count(default: 20):\n>").strip().lower()
 steps = int(raw if raw else 20)
 base_url = input("Enter the base url of your model provider server:\n>").strip().lower()
-api_key = input("Paste your api key here:\n>").strip().lower()
+api_key = input("Paste your api key here:\n>").strip()
 raw = input("Is it an openai-like model(1) or an anthropic-like model(2)?\nEnter 1 or 2 below(if you're not sure about which one to use, choose 1):\n>")
 if raw != "1" and raw != "2": raise ValueError("Invalid selection, ABORTED!")
 else: api_type = "openai-completions" if raw == "1" else "anthropic"
 raw = input("If needed, enter the specific model's ID below(like openai/gpt-oss-120b).\nLeave blank to generate it automatically:\n>").strip().lower()
 model_id = raw if raw else f"{provider}/{model}"
-brave_key = input("Enter your Brave Search API Key(used for web searching):\n>").strip().lower()
+brave_key = input("Enter your Brave Search API Key(used for web searching):\n>").strip()
 config = {
   "app": {
     "provider": provider,
